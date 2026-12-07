@@ -64,4 +64,3 @@ node_modules
 .claude
 .agents
 database-schema.dbml
-seed.ts
