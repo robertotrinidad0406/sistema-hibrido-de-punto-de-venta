@@ -1,0 +1,374 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum cart_status {
+  active
+  converted
+  abandoned
+}
+
+enum order_channel {
+  ecommerce
+  social_media
+}
+
+enum order_status {
+  pending
+  paid
+  in_transit
+  delivered
+  cancelled
+}
+
+enum payment_method {
+  cash
+  card
+  bank_transfer
+  qr
+}
+
+enum cash_register_status {
+  open
+  closed
+}
+
+enum cash_movement_type {
+  sale
+  withdrawal
+  deposit
+  adjustment
+}
+
+enum inventory_movement_type {
+  restock
+  sale
+  order
+  adjustment
+}
+
+model Role {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique @db.VarChar(50)
+  description String?  @db.VarChar(250)
+  created_at  DateTime @default(now()) @db.Timestamp(6)
+
+  users User[]
+
+  @@map("roles")
+}
+
+model User {
+  id            Int       @id @default(autoincrement())
+  role_id       Int
+  name          String    @db.VarChar(100)
+  email         String    @unique @db.VarChar(100)
+  password_hash String    @db.VarChar(255)
+  is_active     Boolean   @default(true)
+  created_at    DateTime  @default(now()) @db.Timestamp(6)
+  updated_at    DateTime? @db.Timestamp(6)
+
+  role Role @relation(fields: [role_id], references: [id])
+
+  customer Customer?
+
+  recorded_orders Order[] @relation("OrderRecordedBy")
+
+  changed_order_statuses OrderStatusHistory[] @relation("StatusChangedBy")
+
+  opened_registers CashRegister[] @relation("RegisterOpenedBy")
+  closed_registers CashRegister[] @relation("RegisterClosedBy")
+
+  sales Sales[]
+
+  cash_movements CashMovement[]
+
+  inventory_movements InventoryMovement[]
+
+  @@map("users")
+}
+
+model Category {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique @db.VarChar(100)
+  description String?  @db.VarChar(250)
+  is_active   Boolean  @default(true)
+  created_at  DateTime @default(now()) @db.Timestamp(6)
+
+  products Product[]
+
+  @@map("categories")
+}
+
+model Product {
+  id          Int       @id @default(autoincrement())
+  category_id Int
+  name        String    @db.VarChar(150)
+  description String?   @db.Text
+  sku         String?   @unique @db.VarChar(50)
+  cost        Decimal   @db.Decimal(12, 2)
+  price       Decimal   @db.Decimal(12, 2)
+  stock       Int       @default(0)
+  min_stock   Int       @default(0)
+  is_active   Boolean   @default(true)
+  created_at  DateTime  @default(now()) @db.Timestamp(6)
+  updated_at  DateTime? @db.Timestamp(6)
+
+  category Category @relation(fields: [category_id], references: [id])
+
+  cart_items CartItem[]
+
+  order_items OrderItem[]
+
+  sale_items SaleItem[]
+
+  inventory_movements InventoryMovement[]
+
+  @@map("products")
+}
+
+model Customer {
+  id         Int       @id @default(autoincrement())
+  user_id    Int?      @unique
+  name       String    @db.VarChar(150)
+  email      String?   @db.VarChar(150)
+  phone      String?   @db.VarChar(30)
+  created_at DateTime  @default(now()) @db.Timestamp(6)
+  updated_at DateTime? @db.Timestamp(6)
+
+  user User? @relation(fields: [user_id], references: [id])
+
+  addresses Address[]
+
+  carts Cart[]
+
+  orders Order[]
+
+  sales Sales[]
+
+  @@map("customers")
+}
+
+model Address {
+  id         Int      @id @default(autoincrement())
+  customer_id Int
+  street     String   @db.VarChar(150)
+  city       String   @db.VarChar(100)
+  department String?  @db.VarChar(100)
+  reference  String?  @db.Text
+  is_default Boolean  @default(false)
+  created_at DateTime @default(now()) @db.Timestamp(6)
+
+  customer Customer @relation(fields: [customer_id], references: [id])
+
+  orders Order[]
+
+  @@unique([customer_id, id])
+
+  @@map("addresses")
+}
+
+model Cart {
+  id          Int         @id @default(autoincrement())
+  customer_id Int
+  status      cart_status @default(active)
+  created_at  DateTime    @default(now()) @db.Timestamp(6)
+  updated_at  DateTime?   @db.Timestamp(6)
+
+  customer Customer @relation(fields: [customer_id], references: [id])
+
+  items CartItem[]
+
+  @@map("carts")
+}
+
+model CartItem {
+  id         Int      @id @default(autoincrement())
+  cart_id    Int
+  product_id Int
+  quantity   Int
+  created_at DateTime @default(now()) @db.Timestamp(6)
+
+  cart Cart @relation(fields: [cart_id], references: [id])
+
+  product Product @relation(fields: [product_id], references: [id])
+
+  @@unique([cart_id, product_id])
+
+  @@map("cart_items")
+}
+
+model CashRegister {
+  id             Int                  @id @default(autoincrement())
+  opened_by      Int
+  closed_by      Int?
+  opening_amount Decimal              @db.Decimal(12, 2)
+  closing_amount Decimal?             @db.Decimal(12, 2)
+  status         cash_register_status @default(open)
+  opened_at      DateTime             @default(now()) @db.Timestamp(6)
+  closed_at      DateTime?            @db.Timestamp(6)
+
+  opener User @relation("RegisterOpenedBy", fields: [opened_by], references: [id])
+
+  closer User? @relation("RegisterClosedBy", fields: [closed_by], references: [id])
+
+  sales Sales[]
+
+  cash_movements CashMovement[]
+
+  @@map("cash_registers")
+}
+
+model Order {
+  id                  Int           @id @default(autoincrement())
+  customer_id         Int
+  address_id          Int
+  recorded_by         Int?
+  channel             order_channel
+  status              order_status  @default(pending)
+  payment_method      payment_method?
+  total               Decimal       @db.Decimal(12, 2)
+  recipient_name      String        @db.VarChar(150)
+  recipient_phone     String?       @db.VarChar(30)
+  delivery_street     String        @db.VarChar(150)
+  delivery_city       String        @db.VarChar(100)
+  delivery_department String?       @db.VarChar(100)
+  delivery_reference  String?       @db.Text
+  notes               String?       @db.Text
+  created_at          DateTime      @default(now()) @db.Timestamp(6)
+  updated_at          DateTime?     @db.Timestamp(6)
+
+  customer Customer @relation(fields: [customer_id], references: [id])
+
+  address Address @relation(fields: [customer_id, address_id], references: [customer_id, id])
+
+  recorder User? @relation("OrderRecordedBy", fields: [recorded_by], references: [id])
+
+  items OrderItem[]
+
+  status_history OrderStatusHistory[]
+
+  inventory_movements InventoryMovement[]
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id         Int     @id @default(autoincrement())
+  order_id   Int
+  product_id Int
+  quantity   Int
+  unit_price Decimal @db.Decimal(12, 2)
+  unit_cost  Decimal @db.Decimal(12, 2)
+  subtotal   Decimal @db.Decimal(12, 2)
+
+  order Order @relation(fields: [order_id], references: [id])
+
+  product Product @relation(fields: [product_id], references: [id])
+
+  @@map("order_items")
+}
+
+model OrderStatusHistory {
+  id              Int          @id @default(autoincrement())
+  order_id        Int
+  previous_status order_status?
+  new_status      order_status
+  changed_by      Int?
+  notes           String?      @db.Text
+  changed_at      DateTime     @default(now()) @db.Timestamp(6)
+
+  order Order @relation(fields: [order_id], references: [id])
+
+  changer User? @relation("StatusChangedBy", fields: [changed_by], references: [id])
+
+  @@map("order_status_history")
+}
+
+model Sales {
+  id               Int           @id @default(autoincrement())
+  receipt_number   String        @unique @db.VarChar(50)
+  user_id          Int
+  customer_id      Int?
+  cash_register_id Int
+  payment_method   payment_method
+  total            Decimal       @db.Decimal(12, 2)
+  created_at       DateTime      @default(now()) @db.Timestamp(6)
+
+  user User @relation(fields: [user_id], references: [id])
+
+  customer Customer? @relation(fields: [customer_id], references: [id])
+
+  cash_register CashRegister @relation(fields: [cash_register_id],references: [id])
+
+  items SaleItem[]
+
+  cash_movements CashMovement[]
+
+  inventory_movements InventoryMovement[]
+
+  @@map("sales")
+}
+
+model SaleItem {
+  id         Int     @id @default(autoincrement())
+  sale_id    Int
+  product_id Int
+  quantity   Int
+  unit_price Decimal @db.Decimal(12, 2)
+  unit_cost  Decimal @db.Decimal(12, 2)
+  subtotal   Decimal @db.Decimal(12, 2)
+
+  sale Sales @relation(fields: [sale_id], references: [id])
+
+  product Product @relation(fields: [product_id], references: [id])
+
+  @@map("sale_items")
+}
+
+model CashMovement {
+  id               Int                @id @default(autoincrement())
+  cash_register_id Int
+  user_id          Int
+  sale_id          Int?
+  type             cash_movement_type
+  description      String             @db.VarChar(255)
+  amount           Decimal            @db.Decimal(12, 2)
+  created_at       DateTime           @default(now()) @db.Timestamp(6)
+
+  cash_register CashRegister @relation(fields: [cash_register_id],references: [id] )
+
+  user User @relation(fields: [user_id], references: [id])
+
+  sale Sales? @relation(fields: [sale_id], references: [id])
+
+  @@map("cash_movements")
+}
+
+model InventoryMovement {
+  id              Int                     @id @default(autoincrement())
+  product_id      Int
+  user_id         Int?
+  type            inventory_movement_type
+  quantity_change Int
+  stock_after     Int
+  sale_id         Int?
+  order_id        Int?
+  notes           String?                 @db.Text
+  created_at      DateTime                @default(now()) @db.Timestamp(6)
+
+  product Product @relation(fields: [product_id], references: [id])
+
+  user User? @relation(fields: [user_id], references: [id])
+
+  sale Sales? @relation(fields: [sale_id], references: [id])
+
+  order Order? @relation(fields: [order_id], references: [id])
+
+  @@map("inventory_movements")
+}
