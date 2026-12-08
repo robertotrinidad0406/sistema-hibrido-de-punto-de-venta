@@ -1,7 +1,8 @@
+import { PasswordHasher } from '@nestjs/authentication';
 import { PrismaClient } from '@prisma/client';
-import { hash } from 'bcryptjs';
 
 const prisma = new PrismaClient();
+const passwordHasher = new PasswordHasher();
 
 // Lee una contraseña de prueba del entorno y rechaza valores vacíos o de ejemplo.
 function getSeedPassword(name: string): string {
@@ -19,7 +20,7 @@ async function upsertAccount(
   roleId: number,
   password: string,
 ) {
-  const passwordHash = await hash(password, 12);
+  const passwordHash = await passwordHasher.hash(password);
   return prisma.user.upsert({
     where: { email },
     update: { name, roleId, passwordHash, isActive: true },
