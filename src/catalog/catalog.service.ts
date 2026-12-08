@@ -36,8 +36,8 @@ type ProductInput = {
   sku?: string | null;
   cost: string;
   price: string;
-  stock: number;
-  minStock: number;
+  stock?: number;
+  minStock?: number;
   isActive?: boolean;
 };
 
@@ -163,6 +163,8 @@ export class CatalogService {
   async createProduct(input: ProductInput) {
     await this.ensureCategory(input.categoryId);
     const user = this.authentication.requireUser();
+    const initialStock = input.stock ?? 0;
+    const minimumStock = input.minStock ?? 0;
 
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -174,21 +176,21 @@ export class CatalogService {
             sku: input.sku,
             cost: input.cost,
             price: input.price,
-            stock: input.stock,
-            minStock: input.minStock,
+            stock: initialStock,
+            minStock: minimumStock,
             isActive: input.isActive ?? true,
           },
           include: { category: true },
         });
 
-        if (input.stock > 0) {
+        if (initialStock > 0) {
           await tx.inventoryMovement.create({
             data: {
               productId: product.id,
               userId: user.id,
               type: 'restock',
-              quantityChange: input.stock,
-              stockAfter: input.stock,
+              quantityChange: initialStock,
+              stockAfter: initialStock,
               notes: 'Stock inicial al crear el producto.',
             },
           });

@@ -11,36 +11,10 @@ import {
 } from '@nestjs/common';
 import { Public } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
-import { z } from 'zod';
 import { RolePolicy } from '../auth/role.policy.js';
+import { CreateCategoryDto, UpdateCategoryDto } from './category.dto.js';
 import { CatalogService } from './catalog.service.js';
-
-const categorySchema = z.object({
-  name: z.string().trim().min(1).max(100),
-  description: z.string().trim().max(250).optional().nullable(),
-  isActive: z.boolean().optional(),
-});
-
-const categoryUpdateSchema = categorySchema.partial();
-
-const productSchema = z.object({
-  categoryId: z.coerce.number().int().positive(),
-  name: z.string().trim().min(1).max(150),
-  description: z.string().trim().optional().nullable(),
-  sku: z.string().trim().min(1).max(50).optional().nullable(),
-  cost: z.string().regex(/^\d+(\.\d{1,2})?$/).max(15),
-  price: z.string().regex(/^\d+(\.\d{1,2})?$/).max(15),
-  stock: z.coerce.number().int().nonnegative().default(0),
-  minStock: z.coerce.number().int().nonnegative().default(0),
-  isActive: z.boolean().optional(),
-});
-
-const productUpdateSchema = productSchema.partial();
-
-type CategoryInput = z.infer<typeof categorySchema>;
-type CategoryUpdateInput = z.infer<typeof categoryUpdateSchema>;
-type ProductInput = z.infer<typeof productSchema>;
-type ProductUpdateInput = z.infer<typeof productUpdateSchema>;
+import { CreateProductDto, UpdateProductDto } from './product.dto.js';
 
 @Controller('catalog')
 @Public()
@@ -69,7 +43,7 @@ export class AdminCatalogController {
 
   @Post('categories')
   @Can(RolePolicy, 'admin')
-  createCategory(@Body({ schema: categorySchema }) body: CategoryInput) {
+  createCategory(@Body() body: CreateCategoryDto) {
     return this.catalog.createCategory(body);
   }
 
@@ -77,7 +51,7 @@ export class AdminCatalogController {
   @Can(RolePolicy, 'admin')
   updateCategory(
     @Param('id', ParseIntPipe) id: number,
-    @Body({ schema: categoryUpdateSchema }) body: CategoryUpdateInput,
+    @Body() body: UpdateCategoryDto,
   ) {
     return this.catalog.updateCategory(id, body);
   }
@@ -91,7 +65,7 @@ export class AdminCatalogController {
 
   @Post('products')
   @Can(RolePolicy, 'admin')
-  createProduct(@Body({ schema: productSchema }) body: ProductInput) {
+  createProduct(@Body() body: CreateProductDto) {
     return this.catalog.createProduct(body);
   }
 
@@ -99,7 +73,7 @@ export class AdminCatalogController {
   @Can(RolePolicy, 'admin')
   updateProduct(
     @Param('id', ParseIntPipe) id: number,
-    @Body({ schema: productUpdateSchema }) body: ProductUpdateInput,
+    @Body() body: UpdateProductDto,
   ) {
     return this.catalog.updateProduct(id, body);
   }
