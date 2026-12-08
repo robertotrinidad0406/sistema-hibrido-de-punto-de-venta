@@ -17,16 +17,34 @@ export type ProductResponse = {
   category: CategoryResponse;
 };
 
+function formatPrice(price: { toFixed: (decimalPlaces: number) => string }): string {
+  return price.toFixed(2);
+}
+
 @Injectable()
 export class CatalogService {
   constructor(private readonly prisma: PrismaService) {}
 
   async findActiveCategories(): Promise<CategoryResponse[]> {
+
     return this.prisma.category.findMany({
       where: { isActive: true },
       orderBy: { name: 'asc' },
       select: { id: true, name: true, description: true },
     });
+
+    const categories = await this.prisma.category.findMany({
+      where: { isActive: true },
+      orderBy: { name: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+      },
+    });
+
+    return categories;
+
   }
 
   async findAvailableProducts(): Promise<ProductResponse[]> {
@@ -45,14 +63,26 @@ export class CatalogService {
         price: true,
         stock: true,
         category: {
+
           select: { id: true, name: true, description: true },
+
+          select: {
+            id: true,
+            name: true,
+            description: true,
+          },
+
         },
       },
     });
 
     return products.map((product) => ({
       ...product,
+
       price: product.price.toFixed(2),
+=======
+      price: formatPrice(product.price),
+
     }));
   }
 
@@ -72,7 +102,15 @@ export class CatalogService {
         price: true,
         stock: true,
         category: {
+
           select: { id: true, name: true, description: true },
+
+          select: {
+            id: true,
+            name: true,
+            description: true,
+          },
+
         },
       },
     });
@@ -83,7 +121,11 @@ export class CatalogService {
 
     return {
       ...product,
+
       price: product.price.toFixed(2),
+
+      price: formatPrice(product.price),
+
     };
   }
 }
