@@ -124,3 +124,24 @@ Nest is an MIT-licensed open source project. It can grow thanks to the sponsors 
 ## License
 
 Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+
+## API inicial
+
+1. Copia `.env.example` a `.env`, configura `DATABASE_URL` y establece `JWT_SECRET` con al menos 32 bytes aleatorios.
+2. Ejecuta las migraciones y genera el cliente: `pnpm exec prisma migrate deploy` y `pnpm prisma:generate`.
+3. Para habilitar el acceso inicial del negocio, establece `ADMIN_EMAIL` y `ADMIN_PASSWORD` (8–72 bytes) en `.env` y ejecuta `pnpm db:seed`. El seed crea los roles Administrador, Cajero y Cliente web; la cuenta Administrador inicial es opcional, pero necesaria para crear cuentas internas desde la API.
+4. Ejecuta `pnpm start:dev`. Swagger queda disponible en `/api/docs`.
+
+### Autenticación y permisos
+
+- `POST /auth/register` registra clientes web activos de inmediato; el rol de cliente no se puede escoger en el cuerpo.
+- `POST /auth/login` acepta `email` y `password` para Administrador, Cajero y Cliente web, y devuelve un JWT Bearer válido durante una hora.
+- `POST /auth/staff` permite únicamente al Administrador crear cuentas Administrador o Cajero.
+- Las escrituras de productos y categorías requieren JWT de Administrador. El catálogo y las categorías se pueden consultar sin autenticar.
+
+### Catálogo
+
+- `GET /products` y `GET /products/:id` exponen los datos de catálogo sin costo de adquisición. `GET /products?categoryId=1` filtra por categoría.
+- `GET /products/internal` y `GET /products/internal/:id` requieren Administrador o Cajero e incluyen el costo interno.
+- Productos y categorías admiten creación (`POST`), actualización (`PATCH`) y baja lógica (`DELETE`) solo para Administrador.
+- Los productos contienen categoría, costo, precio de venta, stock y stock mínimo. Las categorías cuentan con endpoints de lectura y mantenimiento.
