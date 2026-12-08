@@ -1,3 +1,4 @@
+
 import {
   Body,
   Controller,
@@ -9,6 +10,10 @@ import {
   Patch,
   Post,
 } from '@nestjs/common';
+
+import { Controller, Get, Param, ParseIntPipe } from '@nestjs/common';
+
+
 import { Public } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import { z } from 'zod';
@@ -44,6 +49,11 @@ type ProductUpdateInput = z.infer<typeof productUpdateSchema>;
 
 @Controller('catalog')
 @Public()
+
+import { CatalogService } from './catalog.service.js';
+
+@Controller('catalog')
+
 export class CatalogController {
   constructor(private readonly catalog: CatalogService) {}
 
