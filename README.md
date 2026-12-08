@@ -45,7 +45,17 @@ pnpm prisma:seed
 
 Open Prisma Studio with `pnpm prisma:studio`. To verify the catalog through the API, start the server with `pnpm start:dev` and request `GET /health/catalog`.
 
-The schema and the purpose of each table are documented in [docs/modelo-de-datos.md](./docs/modelo-de-datos.md). PostgreSQL `CHECK` constraints are included in the migrations because Prisma schema syntax does not model them.
+The schema and the purpose of each table are documented in [docs/modelo-de-datos.md](./docs/modelo-de-datos.md). PostgreSQL `CHECK` constraints and the partial unique index enforcing one open register per user are included in migrations because Prisma schema syntax does not model them.
+
+## Cash register and point-of-sale API
+
+After signing in, send the access token as `Authorization: Bearer <token>`. Cash and sales endpoints are available to administrators and cashiers:
+
+- `POST /cash/register/open` with `{"openingAmount":"100.00"}` opens one register per user.
+- `GET /cash/register/current` returns the signed-in user's open register.
+- `POST /cash/register/movements` records a `deposit`, `withdrawal` or signed `adjustment`. Withdrawals are stored as negative cash movements.
+- `POST /sales` accepts `paymentMethod`, optional `customerId`, and product `items`. Stock deduction, sale lines and inventory movements commit together.
+- `POST /cash/register/close` with `{"closingAmount":"125.00"}` closes the register and reports expected cash and variance. Only cash sales and recorded cash movements affect expected physical cash; card, bank transfer and QR sales do not.
 
 ## Compile and run the project
 

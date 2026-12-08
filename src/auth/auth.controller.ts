@@ -5,16 +5,9 @@ import {
   TokenService,
 } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
-import { z } from 'zod';
 import { CredentialsService } from './credentials.service.js';
 import type { AuthUser } from './auth.types.js';
-
-const signInSchema = z.object({
-  email: z.string().trim().toLowerCase().email().max(100),
-  password: z.string().min(1).max(4096),
-});
-
-type SignInBody = z.infer<typeof signInSchema>;
+import { SignInDto } from './sign-in.dto.js';
 
 @Controller('auth')
 export class AuthController {
@@ -26,7 +19,7 @@ export class AuthController {
   @Public()
   @Post('sign-in')
   @HttpCode(200)
-  async signIn(@Body({ schema: signInSchema }) body: SignInBody) {
+  async signIn(@Body() body: SignInDto) {
     const user = await this.credentials.verify(body.email, body.password);
     return this.tokens.issue(String(user.id), { method: 'password' });
   }
