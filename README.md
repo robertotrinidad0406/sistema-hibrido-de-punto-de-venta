@@ -57,6 +57,17 @@ After signing in, send the access token as `Authorization: Bearer <token>`. Cash
 - `POST /sales` accepts `paymentMethod`, optional `customerId`, and product `items`. Stock deduction, sale lines and inventory movements commit together.
 - `POST /cash/register/close` with `{"closingAmount":"125.00"}` closes the register and reports expected cash and variance. Only cash sales and recorded cash movements affect expected physical cash; card, bank transfer and QR sales do not.
 
+## Ecommerce cart and orders
+
+Sign in with a customer account and send its bearer token:
+
+- `GET /cart` reads the caller's active cart; `POST /cart/items` adds `{ "productId": 1, "quantity": 2 }`.
+- `PATCH /cart/items/:productId` updates a quantity; `DELETE /cart/items/:productId` removes the line.
+- `POST /orders/checkout` accepts an `addressId`, with optional `paymentMethod` and `notes`. It checks address ownership and current product availability, stores product-only totals and address/price snapshots, and decreases inventory in one transaction. Adding to the cart does not reserve stock.
+- `GET /orders/mine` lists only the caller's orders. `POST /orders/:id/cancel` cancels a pending order and returns stock exactly once.
+
+Checkout creates a pending order. An optional payment method records the intended method; it does not mark the order as paid or process a payment. PostgreSQL migrations enforce one active cart per customer.
+
 ## Compile and run the project
 
 ```bash

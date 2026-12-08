@@ -9,6 +9,8 @@ import { AuthModule } from './auth/auth.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { CashModule } from './cash/cash.module.js';
 import { SalesModule } from './sales/sales.module.js';
+import { CartModule } from './cart/cart.module.js';
+import { OrdersModule } from './orders/orders.module.js';
 
 @Module({
   imports: [
@@ -27,6 +29,8 @@ import { SalesModule } from './sales/sales.module.js';
     CatalogModule,
     CashModule,
     SalesModule,
+    CartModule,
+    OrdersModule,
   ],
 
 import { CatalogModule } from './catalog/catalog.module.js';
