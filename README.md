@@ -47,6 +47,23 @@ Open Prisma Studio with `pnpm prisma:studio`. To verify the catalog through the 
 
 The schema and the purpose of each table are documented in [docs/modelo-de-datos.md](./docs/modelo-de-datos.md). PostgreSQL `CHECK` constraints and the partial unique index enforcing one open register per user are included in migrations because Prisma schema syntax does not model them.
 
+## Swagger y autenticación
+
+Con el servidor en ejecución, abre `http://localhost:3000/docs` para explorar y probar las rutas. El documento OpenAPI en JSON está en `http://localhost:3000/docs-json`. En Swagger, usa **Authorize** y pega el token de acceso para las rutas protegidas.
+
+En Thunder Client, inicia sesión con `POST http://localhost:3000/auth/sign-in`, `Content-Type: application/json` y un body JSON:
+
+```json
+{
+  "email": "cliente@pos.local",
+  "password": "<SEED_CUSTOMER_PASSWORD configurada en .env>"
+}
+```
+
+La respuesta contiene `accessToken`. En las solicitudes protegidas selecciona **Auth > Bearer** y pega ese valor sin escribir `Bearer` en el campo del token. Las cuentas sembradas son `admin@pos.local`, `cajero@pos.local` y `cliente@pos.local`; sus contraseñas corresponden a `SEED_ADMIN_PASSWORD`, `SEED_CASHIER_PASSWORD` y `SEED_CUSTOMER_PASSWORD` en `.env`.
+
+El inicio de sesión permite cinco fallos consecutivos por correo; después responde `429 Too Many Requests` y exige esperar 30 segundos. Si vuelve a fallar en los siguientes cinco intentos, se aplica otro bloqueo de 30 segundos. Un inicio correcto reinicia el contador. Los contadores son locales al proceso y se reinician al reiniciar el servidor; en despliegues con varias instancias se necesita almacenamiento compartido para aplicar el límite globalmente.
+
 ## Cash register and point-of-sale API
 
 After signing in, send the access token as `Authorization: Bearer <token>`. Cash and sales endpoints are available to administrators and cashiers:
@@ -59,8 +76,32 @@ After signing in, send the access token as `Authorization: Bearer <token>`. Cash
 
 ## Ecommerce cart and orders
 
-Sign in with a customer account and send its bearer token:
+Sign in with a customer account and send its bearer token. Para probar direcciones en Thunder Client:
 
+- `GET http://localhost:3000/customers/me/addresses` lista las direcciones.
+- `POST http://localhost:3000/customers/me/addresses` crea una dirección. Body JSON:
+
+```json
+{
+  "street": "Calle Principal 123",
+  "city": "Santa Cruz",
+  "department": "Santa Cruz",
+  "reference": "Frente al parque",
+  "isDefault": true
+}
+```
+
+- `PUT http://localhost:3000/customers/me/addresses/{addressId}` reemplaza los campos de dirección. Envía `street` y `city`; los campos opcionales omitidos (`department`, `reference`) se limpian.
+- `PATCH http://localhost:3000/customers/me/addresses/{addressId}` edita parcialmente la dirección. Por ejemplo, body `{"city":"La Paz"}`.
+- `DELETE http://localhost:3000/customers/me/addresses/{addressId}` la elimina si no está asociada a un pedido.
+
+`PUT` reemplaza la dirección y `PATCH` cambia solo los campos enviados. Para crear una cuenta de cliente en lugar de usar la cuenta sembrada, envía `POST /auth/sign-up` con `name`, `email`, `password` (mínimo 8 caracteres) y `phone` opcional.
+
+- `POST /auth/sign-up` registers a customer with `name`, `email`, `password` and optional `phone`, and creates a linked customer profile automatically.
+- `GET /customers/me/addresses` lists the signed-in customer's delivery addresses.
+- `POST /customers/me/addresses` creates an address with `street`, `city`, optional `department` and `reference`, and optional `isDefault`.
+- `PATCH /customers/me/addresses/:addressId` updates the address and can mark it as the default.
+- `DELETE /customers/me/addresses/:addressId` removes an address when it is not linked to existing orders.
 - `GET /cart` reads the caller's active cart; `POST /cart/items` adds `{ "productId": 1, "quantity": 2 }`.
 - `PATCH /cart/items/:productId` updates a quantity; `DELETE /cart/items/:productId` removes the line.
 - `POST /orders/checkout` accepts an `addressId`, with optional `paymentMethod` and `notes`. It checks address ownership and current product availability, stores product-only totals and address/price snapshots, and decreases inventory in one transaction. Adding to the cart does not reserve stock.
