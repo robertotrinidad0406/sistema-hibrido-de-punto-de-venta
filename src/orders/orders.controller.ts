@@ -15,7 +15,7 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { RolePolicy } from '../auth/role.policy.js';
-import { CheckoutDto } from './orders.dto.js';
+import { CheckoutDto } from './dto/orders.dto.js';
 import { OrdersService } from './orders.service.js';
 
 @Controller('orders')
@@ -23,7 +23,9 @@ import { OrdersService } from './orders.service.js';
 @ApiTags('Pedidos')
 @ApiBearerAuth()
 @ApiUnauthorizedResponse({ description: 'Falta un token válido.' })
-@ApiForbiddenResponse({ description: 'La cuenta no tiene permisos de cliente.' })
+@ApiForbiddenResponse({
+  description: 'La cuenta no tiene permisos de cliente.',
+})
 export class OrdersController {
   constructor(private readonly orders: OrdersService) {}
 

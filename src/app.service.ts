@@ -3,11 +3,11 @@ import { PrismaService } from './prisma/prisma.service.js';
 
 @Injectable()
 export class AppService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   // Devuelve una respuesta sin dependencias para comprobar el servidor HTTP.
   getHello(): string {
-    return 'Hello World!';
+    return 'Bienvenidos a la Tienda';
   }
 
   // Devuelve el número de productos almacenados para verificar el acceso al catálogo.

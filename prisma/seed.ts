@@ -1,8 +1,7 @@
-import { PasswordHasher } from '@nestjs/authentication';
 import { PrismaClient } from '@prisma/client';
+import { hashPassword } from '../src/auth/password-hasher.js';
 
 const prisma = new PrismaClient();
-const passwordHasher = new PasswordHasher();
 
 // Lee una contraseña de prueba del entorno y rechaza valores vacíos o de ejemplo.
 function getSeedPassword(name: string): string {
@@ -20,7 +19,7 @@ async function upsertAccount(
   roleId: number,
   password: string,
 ) {
-  const passwordHash = await passwordHasher.hash(password);
+  const passwordHash = await hashPassword(password);
   return prisma.user.upsert({
     where: { email },
     update: { name, roleId, passwordHash, isActive: true },
@@ -40,7 +39,10 @@ function getRoleId(roleIds: Map<string, number>, name: string): number {
 // Carga los roles, cuentas, categorías y productos mínimos para verificar el modelo.
 async function seedData(): Promise<void> {
   const roleDefinitions = [
-    { name: 'Administrador/Dueño', description: 'Administra el negocio y sus cuentas.' },
+    {
+      name: 'Administrador/Dueño',
+      description: 'Administra el negocio y sus cuentas.',
+    },
     { name: 'Cajero', description: 'Opera ventas de mostrador y caja.' },
     { name: 'Cliente web', description: 'Compra en la tienda en línea.' },
   ];
@@ -57,20 +59,20 @@ async function seedData(): Promise<void> {
   const roleIds = new Map(roles.map((role) => [role.name, role.id]));
 
   const admin = await upsertAccount(
-    'admin@pos.local',
-    'Administrador de prueba',
+    'admin1@gmail.com',
+    'Administrador',
     getRoleId(roleIds, 'Administrador/Dueño'),
     getSeedPassword('SEED_ADMIN_PASSWORD'),
   );
   await upsertAccount(
-    'cajero@pos.local',
-    'Cajero de prueba',
+    'cajero1@gmail.com',
+    'Cajero',
     getRoleId(roleIds, 'Cajero'),
     getSeedPassword('SEED_CASHIER_PASSWORD'),
   );
   const customerUser = await upsertAccount(
-    'cliente@pos.local',
-    'Cliente de prueba',
+    'cliente1@gmail.com',
+    'Cliente',
     getRoleId(roleIds, 'Cliente web'),
     getSeedPassword('SEED_CUSTOMER_PASSWORD'),
   );
@@ -104,7 +106,10 @@ async function seedData(): Promise<void> {
   const categories = await Promise.all(
     [
       { name: 'Bebidas', description: 'Bebidas para el catálogo de prueba.' },
-      { name: 'Alimentos', description: 'Alimentos para el catálogo de prueba.' },
+      {
+        name: 'Alimentos',
+        description: 'Alimentos para el catálogo de prueba.',
+      },
     ].map(({ name, description }) =>
       prisma.category.upsert({
         where: { name },
@@ -114,7 +119,9 @@ async function seedData(): Promise<void> {
     ),
   );
 
-  const categoryIds = new Map(categories.map((category) => [category.name, category.id]));
+  const categoryIds = new Map(
+    categories.map((category) => [category.name, category.id]),
+  );
   const products = [
     {
       categoryName: 'Bebidas',
@@ -169,7 +176,9 @@ async function seedData(): Promise<void> {
     });
   }
 
-  console.log('Seed completado: 3 roles, 3 cuentas, 2 categorías y 3 productos.');
+  console.log(
+    'Seed completado: 3 roles, 3 cuentas, 2 categorías y 3 productos.',
+  );
   console.log(`Cuenta administradora: ${admin.email}`);
 }
 

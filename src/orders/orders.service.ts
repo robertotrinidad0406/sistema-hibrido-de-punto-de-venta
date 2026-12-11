@@ -7,7 +7,7 @@ import { AuthenticationContext } from '@nestjs/authentication';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CartService } from '../cart/cart.service.js';
-import type { CheckoutDto } from './orders.dto.js';
+import type { CheckoutDto } from './dto/orders.dto.js';
 
 @Injectable()
 export class OrdersService {
@@ -48,7 +48,9 @@ export class OrdersService {
         },
       });
       if (!address) {
-        throw new NotFoundException('Dirección no encontrada para este cliente');
+        throw new NotFoundException(
+          'Dirección no encontrada para este cliente',
+        );
       }
 
       const productIds = activeCart.items.map((item) => item.productId);
@@ -79,7 +81,9 @@ export class OrdersService {
         );
       }
 
-      const productsById = new Map(products.map((product) => [product.id, product]));
+      const productsById = new Map(
+        products.map((product) => [product.id, product]),
+      );
       const lines: {
         productId: number;
         quantity: number;

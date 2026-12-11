@@ -17,7 +17,7 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { RolePolicy } from '../auth/role.policy.js';
-import { CartItemDto, UpdateCartItemDto } from './cart.dto.js';
+import { CartItemDto, UpdateCartItemDto } from './dto/cart.dto.js';
 import { CartService } from './cart.service.js';
 
 @Controller('cart')
@@ -25,7 +25,9 @@ import { CartService } from './cart.service.js';
 @ApiTags('Carrito')
 @ApiBearerAuth()
 @ApiUnauthorizedResponse({ description: 'Falta un token válido.' })
-@ApiForbiddenResponse({ description: 'La cuenta no tiene permisos de cliente.' })
+@ApiForbiddenResponse({
+  description: 'La cuenta no tiene permisos de cliente.',
+})
 export class CartController {
   constructor(private readonly cart: CartService) {}
 

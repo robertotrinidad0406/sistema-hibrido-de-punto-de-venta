@@ -11,7 +11,7 @@ import {
   CloseCashRegisterDto,
   CreateCashMovementDto,
   OpenCashRegisterDto,
-} from './cash.dto.js';
+} from './dto/cash.dto.js';
 
 @Injectable()
 export class CashService {
@@ -150,17 +150,16 @@ export class CashService {
     });
   }
 
-  private async lockOpenRegister(
-    tx: Prisma.TransactionClient,
-    userId: number,
-  ) {
+  private async lockOpenRegister(tx: Prisma.TransactionClient, userId: number) {
     const register = await tx.cashRegister.findFirst({
       where: { openedBy: userId, status: 'open' },
       orderBy: { openedAt: 'desc' },
     });
 
     if (!register) {
-      throw new ConflictException('Abre una caja antes de realizar esta acción');
+      throw new ConflictException(
+        'Abre una caja antes de realizar esta acción',
+      );
     }
 
     const locked = await tx.cashRegister.updateMany({

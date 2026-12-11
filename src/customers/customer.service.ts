@@ -6,7 +6,7 @@ import {
 import { AuthenticationContext } from '@nestjs/authentication';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { CreateAddressDto, UpdateAddressDto } from './customer.dto.js';
+import type { CreateAddressDto, UpdateAddressDto } from './dto/customer.dto.js';
 
 @Injectable()
 export class CustomerService {
@@ -27,7 +27,9 @@ export class CustomerService {
     const customer = await this.getCustomer();
 
     return this.prisma.$transaction(async (tx) => {
-      const count = await tx.address.count({ where: { customerId: customer.id } });
+      const count = await tx.address.count({
+        where: { customerId: customer.id },
+      });
       const isDefault = input.isDefault ?? count === 0;
 
       if (isDefault) {
@@ -164,7 +166,9 @@ export class CustomerService {
       select: { id: true },
     });
     if (!customer) {
-      throw new NotFoundException('No existe un perfil de cliente para esta cuenta');
+      throw new NotFoundException(
+        'No existe un perfil de cliente para esta cuenta',
+      );
     }
     return customer;
   }

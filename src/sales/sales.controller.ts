@@ -8,7 +8,7 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { RolePolicy } from '../auth/role.policy.js';
-import { CreateSaleDto } from './sale.dto.js';
+import { CreateSaleDto } from './dto/sale.dto.js';
 import { SalesService } from './sales.service.js';
 
 @Controller('sales')
@@ -16,7 +16,9 @@ import { SalesService } from './sales.service.js';
 @ApiTags('Ventas')
 @ApiBearerAuth()
 @ApiUnauthorizedResponse({ description: 'Falta un token válido.' })
-@ApiForbiddenResponse({ description: 'Se requiere perfil de administrador o cajero.' })
+@ApiForbiddenResponse({
+  description: 'Se requiere perfil de administrador o cajero.',
+})
 export class SalesController {
   constructor(private readonly sales: SalesService) {}
 

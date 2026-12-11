@@ -6,7 +6,13 @@ import {
 import { PasswordHasher } from '@nestjs/authentication';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { AuthUser } from './auth.types.js';
-import type { RegisterDto } from './register.dto.js';
+import type { RegisterDto } from './dto/register.dto.js';
+import {
+  hashPassword,
+  isBcryptHash,
+  MAX_BCRYPT_PASSWORD_BYTES,
+  verifyBcryptPassword,
+} from './password-hasher.js';
 import { SignInAttemptsService } from './sign-in-attempts.service.js';
 
 @Injectable()
@@ -18,7 +24,18 @@ export class CredentialsService {
   ) {}
 
   async verify(email: string, password: string): Promise<AuthUser> {
+    if (
+      typeof email !== 'string' ||
+      typeof password !== 'string' ||
+      Buffer.byteLength(password, 'utf8') > 4096
+    ) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+
     const normalizedEmail = email.trim().toLowerCase();
+    if (normalizedEmail.length > 100) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
     this.signInAttempts.assertCanAttempt(normalizedEmail);
 
     const found = await this.prisma.user.findUnique({
@@ -39,10 +56,16 @@ export class CredentialsService {
       },
     });
 
-    const valid = await this.passwordHasher.verify(
-      password,
-      found?.passwordHash,
-    );
+    const bcryptHash = found ? isBcryptHash(found.passwordHash) : false;
+    const passwordBytes = Buffer.byteLength(password, 'utf8');
+    let valid: boolean;
+    if (bcryptHash && found) {
+      valid =
+        passwordBytes <= MAX_BCRYPT_PASSWORD_BYTES &&
+        (await verifyBcryptPassword(password, found.passwordHash));
+    } else {
+      valid = await this.passwordHasher.verify(password, found?.passwordHash);
+    }
 
     if (!valid || !found || !found.isActive) {
       this.signInAttempts.recordFailure(normalizedEmail);
@@ -51,10 +74,10 @@ export class CredentialsService {
 
     this.signInAttempts.recordSuccess(normalizedEmail);
 
-    if (this.passwordHasher.needsRehash(found.passwordHash)) {
+    if (!bcryptHash && passwordBytes <= MAX_BCRYPT_PASSWORD_BYTES) {
       await this.prisma.user.update({
         where: { id: found.id },
-        data: { passwordHash: await this.passwordHasher.hash(password) },
+        data: { passwordHash: await hashPassword(password) },
       });
     }
 
@@ -79,7 +102,7 @@ export class CredentialsService {
       throw new ConflictException('El rol de cliente no está configurado');
     }
 
-    const passwordHash = await this.passwordHasher.hash(input.password);
+    const passwordHash = await hashPassword(input.password);
     const user = await this.prisma.$transaction(async (tx) =>
       tx.user.create({
         data: {

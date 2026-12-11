@@ -34,7 +34,7 @@ $ pnpm install
 ## Configure PostgreSQL and Prisma
 
 1. Copy `.env.example` to `.env`.
-2. Set `DATABASE_URL` to a local PostgreSQL database and set the three seed passwords.
+2. Set `DATABASE_URL` to a PostgreSQL database, set `JWT_SECRET` to a random secret of at least 32 bytes, and set the three seed passwords.
 3. Generate the Prisma client and apply the migrations:
 
 ```bash
@@ -51,16 +51,18 @@ The schema and the purpose of each table are documented in [docs/modelo-de-datos
 
 Con el servidor en ejecución, abre `http://localhost:3000/docs` para explorar y probar las rutas. El documento OpenAPI en JSON está en `http://localhost:3000/docs-json`. En Swagger, usa **Authorize** y pega el token de acceso para las rutas protegidas.
 
-En Thunder Client, inicia sesión con `POST http://localhost:3000/auth/sign-in`, `Content-Type: application/json` y un body JSON:
+El inicio de sesión usa Passport Local (`email` y `password`) y entrega un JWT. En Thunder Client, envía `POST http://localhost:3000/auth/sign-in`, `Content-Type: application/json` y este body:
 
 ```json
 {
-  "email": "cliente@pos.local",
+  "email": "cliente1@gmail.com",
   "password": "<SEED_CUSTOMER_PASSWORD configurada en .env>"
 }
 ```
 
-La respuesta contiene `accessToken`. En las solicitudes protegidas selecciona **Auth > Bearer** y pega ese valor sin escribir `Bearer` en el campo del token. Las cuentas sembradas son `admin@pos.local`, `cajero@pos.local` y `cliente@pos.local`; sus contraseñas corresponden a `SEED_ADMIN_PASSWORD`, `SEED_CASHIER_PASSWORD` y `SEED_CUSTOMER_PASSWORD` en `.env`.
+La respuesta contiene `accessToken` (JWT con vigencia de 15 minutos). En las solicitudes protegidas selecciona **Auth > Bearer** y pega ese valor sin escribir `Bearer` en el campo del token. El seed crea `admin1@gmail.com`, `cajero1@gmail.com` y `cliente1@gmail.com`; sus contraseñas se leen de `SEED_ADMIN_PASSWORD`, `SEED_CASHIER_PASSWORD` y `SEED_CUSTOMER_PASSWORD` en `.env`. No guardes estas contraseñas en el repositorio. El email del cajero se normalizó a `cajero1@gmail.com` porque el valor solicitado `cajero1gmail.com` no tiene `@`.
+
+Las contraseñas nuevas y las cuentas del seed se guardan con bcrypt. Las cuentas existentes con hashes del algoritmo anterior se convierten a bcrypt después de un inicio de sesión válido; una contraseña heredada de más de 72 bytes debe cambiarse para poder migrarla a bcrypt.
 
 El inicio de sesión permite cinco fallos consecutivos por correo; después responde `429 Too Many Requests` y exige esperar 30 segundos. Si vuelve a fallar en los siguientes cinco intentos, se aplica otro bloqueo de 30 segundos. Un inicio correcto reinicia el contador. Los contadores son locales al proceso y se reinician al reiniciar el servidor; en despliegues con varias instancias se necesita almacenamiento compartido para aplicar el límite globalmente.
 
@@ -108,6 +110,17 @@ Sign in with a customer account and send its bearer token. Para probar direccion
 - `GET /orders/mine` lists only the caller's orders. `POST /orders/:id/cancel` cancels a pending order and returns stock exactly once.
 
 Checkout creates a pending order. An optional payment method records the intended method; it does not mark the order as paid or process a payment. PostgreSQL migrations enforce one active cart per customer.
+
+## Integrar MockPay
+
+La documentación pública de [MockPay](https://site-mock-payment.funvaltech.cloud/) describe una pasarela sandbox. Su API está en `https://api-mock-payment.funvaltech.cloud`.
+
+1. Registra el comercio en la consola de MockPay con el nombre del negocio, una `return_url` y `cancel_url` de tu frontend, y una `webhook_url` HTTPS pública de tu backend. La consola devuelve `publicKey` y `secretKey`.
+2. Guarda `secretKey` solo como secreto del servidor (por ejemplo, en el gestor de secretos del proveedor cloud); nunca en el frontend, `.env.example` ni Git. La API crea un checkout con `POST /api/v1/payments`, `Authorization: Bearer <secretKey>` y JSON con `amount`, `currency` y `metadata.order_id`. La respuesta contiene `id` y `checkout_url`; el frontend redirige al usuario a esa URL.
+3. Persiste el ID de transacción de MockPay vinculado al pedido. El webhook reporta `event`, `id`, `amount`, `currency`, `status`, `failure_reason` y `metadata.order_id`; procesa el evento de forma idempotente y confirma que transacción, pedido, monto y moneda coincidan. La guía consultada no documenta una firma del webhook; antes de marcar `paid`, valida el estado consultando la API de MockPay desde el backend. Nunca confíes en la redirección `return_url` para confirmar el pago.
+4. Antes de activar la integración en producción, agrega y aplica una migración PostgreSQL para guardar el ID/estado de pago con una restricción única, implementa el endpoint público de webhook y define cómo liberar el inventario de pedidos que fallen o queden pendientes. El checkout actual crea pedidos pendientes y descuenta existencias antes del cobro.
+
+La prueba sandbox indica que números de tarjeta que empiezan en `4242` simulan pago exitoso, `4000` simulan fondos insuficientes y otros números son rechazados. El backend de este proyecto todavía no inicia pagos ni procesa webhooks: requiere la clave del comercio y persistencia de pagos en la base de datos desplegada.
 
 ## Compile and run the project
 
