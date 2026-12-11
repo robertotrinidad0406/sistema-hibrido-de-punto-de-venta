@@ -23,7 +23,7 @@
 
 ## Description
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+Backend NestJS para un punto de venta y comercio electrónico híbrido, con PostgreSQL y Prisma.
 
 ## Project setup
 
@@ -31,30 +31,108 @@
 $ pnpm install
 ```
 
+## Configure PostgreSQL and Prisma
+
+1. Copy `.env.example` to `.env`.
+2. Set `DATABASE_URL` to a local PostgreSQL database and set the three seed passwords.
+3. Generate the Prisma client and apply the migrations:
+
+```bash
+pnpm prisma:generate
+pnpm prisma:migrate
+pnpm prisma:seed
+```
+
+Open Prisma Studio with `pnpm prisma:studio`. To verify the catalog through the API, start the server with `pnpm start:dev` and request `GET /health/catalog`.
+
+The schema and the purpose of each table are documented in [docs/modelo-de-datos.md](./docs/modelo-de-datos.md). PostgreSQL `CHECK` constraints and the partial unique index enforcing one open register per user are included in migrations because Prisma schema syntax does not model them.
+
+## Swagger y autenticación
+
+Con el servidor en ejecución, abre `http://localhost:3000/docs` para explorar y probar las rutas. El documento OpenAPI en JSON está en `http://localhost:3000/docs-json`. En Swagger, usa **Authorize** y pega el token de acceso para las rutas protegidas.
+
+En Thunder Client, inicia sesión con `POST http://localhost:3000/auth/sign-in`, `Content-Type: application/json` y un body JSON:
+
+```json
+{
+  "email": "cliente@pos.local",
+  "password": "<SEED_CUSTOMER_PASSWORD configurada en .env>"
+}
+```
+
+La respuesta contiene `accessToken`. En las solicitudes protegidas selecciona **Auth > Bearer** y pega ese valor sin escribir `Bearer` en el campo del token. Las cuentas sembradas son `admin@pos.local`, `cajero@pos.local` y `cliente@pos.local`; sus contraseñas corresponden a `SEED_ADMIN_PASSWORD`, `SEED_CASHIER_PASSWORD` y `SEED_CUSTOMER_PASSWORD` en `.env`.
+
+El inicio de sesión permite cinco fallos consecutivos por correo; después responde `429 Too Many Requests` y exige esperar 30 segundos. Si vuelve a fallar en los siguientes cinco intentos, se aplica otro bloqueo de 30 segundos. Un inicio correcto reinicia el contador. Los contadores son locales al proceso y se reinician al reiniciar el servidor; en despliegues con varias instancias se necesita almacenamiento compartido para aplicar el límite globalmente.
+
+## Cash register and point-of-sale API
+
+After signing in, send the access token as `Authorization: Bearer <token>`. Cash and sales endpoints are available to administrators and cashiers:
+
+- `POST /cash/register/open` with `{"openingAmount":"100.00"}` opens one register per user.
+- `GET /cash/register/current` returns the signed-in user's open register.
+- `POST /cash/register/movements` records a `deposit`, `withdrawal` or signed `adjustment`. Withdrawals are stored as negative cash movements.
+- `POST /sales` accepts `paymentMethod`, optional `customerId`, and product `items`. Stock deduction, sale lines and inventory movements commit together.
+- `POST /cash/register/close` with `{"closingAmount":"125.00"}` closes the register and reports expected cash and variance. Only cash sales and recorded cash movements affect expected physical cash; card, bank transfer and QR sales do not.
+
+## Ecommerce cart and orders
+
+Sign in with a customer account and send its bearer token. Para probar direcciones en Thunder Client:
+
+- `GET http://localhost:3000/customers/me/addresses` lista las direcciones.
+- `POST http://localhost:3000/customers/me/addresses` crea una dirección. Body JSON:
+
+```json
+{
+  "street": "Calle Principal 123",
+  "city": "Santa Cruz",
+  "department": "Santa Cruz",
+  "reference": "Frente al parque",
+  "isDefault": true
+}
+```
+
+- `PUT http://localhost:3000/customers/me/addresses/{addressId}` reemplaza los campos de dirección. Envía `street` y `city`; los campos opcionales omitidos (`department`, `reference`) se limpian.
+- `PATCH http://localhost:3000/customers/me/addresses/{addressId}` edita parcialmente la dirección. Por ejemplo, body `{"city":"La Paz"}`.
+- `DELETE http://localhost:3000/customers/me/addresses/{addressId}` la elimina si no está asociada a un pedido.
+
+`PUT` reemplaza la dirección y `PATCH` cambia solo los campos enviados. Para crear una cuenta de cliente en lugar de usar la cuenta sembrada, envía `POST /auth/sign-up` con `name`, `email`, `password` (mínimo 8 caracteres) y `phone` opcional.
+
+- `POST /auth/sign-up` registers a customer with `name`, `email`, `password` and optional `phone`, and creates a linked customer profile automatically.
+- `GET /customers/me/addresses` lists the signed-in customer's delivery addresses.
+- `POST /customers/me/addresses` creates an address with `street`, `city`, optional `department` and `reference`, and optional `isDefault`.
+- `PATCH /customers/me/addresses/:addressId` updates the address and can mark it as the default.
+- `DELETE /customers/me/addresses/:addressId` removes an address when it is not linked to existing orders.
+- `GET /cart` reads the caller's active cart; `POST /cart/items` adds `{ "productId": 1, "quantity": 2 }`.
+- `PATCH /cart/items/:productId` updates a quantity; `DELETE /cart/items/:productId` removes the line.
+- `POST /orders/checkout` accepts an `addressId`, with optional `paymentMethod` and `notes`. It checks address ownership and current product availability, stores product-only totals and address/price snapshots, and decreases inventory in one transaction. Adding to the cart does not reserve stock.
+- `GET /orders/mine` lists only the caller's orders. `POST /orders/:id/cancel` cancels a pending order and returns stock exactly once.
+
+Checkout creates a pending order. An optional payment method records the intended method; it does not mark the order as paid or process a payment. PostgreSQL migrations enforce one active cart per customer.
+
 ## Compile and run the project
 
 ```bash
 # development
-$ pnpm run start
+$ pnpm start
 
 # watch mode
-$ pnpm run start:dev
+$ pnpm start:dev
 
 # production mode
-$ pnpm run start:prod
+$ pnpm start:prod
 ```
 
 ## Run tests
 
 ```bash
 # unit tests
-$ pnpm run test
+$ pnpm test
 
 # e2e tests
-$ pnpm run test:e2e
+$ pnpm test:e2e
 
 # test coverage
-$ pnpm run test:cov
+$ pnpm test:cov
 ```
 
 ## Deployment
@@ -64,38 +142,11 @@ When you're ready to deploy your NestJS application to production, there are som
 If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
 
 ```bash
-$ pnpm install -g @nestjs/mau
+$ pnpm add -g @nestjs/mau
 $ mau deploy
 ```
 
 With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Observability
-
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
-
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-This project is already instrumented. To connect it, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
-
-```bash
-$ npx @nestjs/observe link
-```
-
-It writes the app key and secret into `.env` and makes every `nest start` script (`start`, `start:dev`, `start:debug`) load it. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
-
-Or do it by hand: create an application and an API key at [observe.nestjs.com](https://observe.nestjs.com), and set the pair as `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment the app runs in.
-
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
 
 ## Resources
 
@@ -105,7 +156,6 @@ Check out a few resources that may come in handy when working with NestJS:
 - For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
 - To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
 - Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
 - Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
 - Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
 - To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
@@ -124,24 +174,3 @@ Nest is an MIT-licensed open source project. It can grow thanks to the sponsors 
 ## License
 
 Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
-
-## API inicial
-
-1. Copia `.env.example` a `.env`, configura `DATABASE_URL` y establece `JWT_SECRET` con al menos 32 bytes aleatorios.
-2. Ejecuta las migraciones y genera el cliente: `pnpm exec prisma migrate deploy` y `pnpm prisma:generate`.
-3. Para habilitar el acceso inicial del negocio, establece `ADMIN_EMAIL` y `ADMIN_PASSWORD` (8–72 bytes) en `.env` y ejecuta `pnpm db:seed`. El seed crea los roles Administrador, Cajero y Cliente web; la cuenta Administrador inicial es opcional, pero necesaria para crear cuentas internas desde la API.
-4. Ejecuta `pnpm start:dev`. Swagger queda disponible en `/api/docs`.
-
-### Autenticación y permisos
-
-- `POST /auth/register` registra clientes web activos de inmediato; el rol de cliente no se puede escoger en el cuerpo.
-- `POST /auth/login` acepta `email` y `password` para Administrador, Cajero y Cliente web, y devuelve un JWT Bearer válido durante una hora.
-- `POST /auth/staff` permite únicamente al Administrador crear cuentas Administrador o Cajero.
-- Las escrituras de productos y categorías requieren JWT de Administrador. El catálogo y las categorías se pueden consultar sin autenticar.
-
-### Catálogo
-
-- `GET /products` y `GET /products/:id` exponen los datos de catálogo sin costo de adquisición. `GET /products?categoryId=1` filtra por categoría.
-- `GET /products/internal` y `GET /products/internal/:id` requieren Administrador o Cajero e incluyen el costo interno.
-- Productos y categorías admiten creación (`POST`), actualización (`PATCH`) y baja lógica (`DELETE`) solo para Administrador.
-- Los productos contienen categoría, costo, precio de venta, stock y stock mínimo. Las categorías cuentan con endpoints de lectura y mantenimiento.

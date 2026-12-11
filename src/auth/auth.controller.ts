@@ -1,65 +1,63 @@
+import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import {
-  Body,
-  Controller,
-  Post,
-  Req,
-  UseGuards,
-} from '@nestjs/common';
+  CurrentUser,
+  Public,
+  TokenService,
+} from '@nestjs/authentication';
+import { Can } from '@nestjs/authorization';
 import {
   ApiBearerAuth,
+  ApiConflictResponse,
   ApiCreatedResponse,
-  ApiOkResponse,
+  ApiOperation,
+  ApiResponse,
   ApiTags,
+  ApiTooManyRequestsResponse,
+  ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import type { Request } from 'express';
-import { AuthService } from './auth.service.js';
-import { CreateStaffDto } from './dto/create-staff.dto.js';
-import { LoginDto } from './dto/login.dto.js';
-import { RegisterDto } from './dto/register.dto.js';
-import {
-  LoginResponseDto,
-  RegisterResponseDto,
-  StaffResponseDto,
-} from './dto/auth-response.dto.js';
-import { Roles } from './decorators/roles.decorator.js';
-import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
-import { LocalAuthGuard } from './guards/local-auth.guard.js';
-import { RolesGuard } from './guards/roles.guard.js';
-import type { AuthenticatedUser } from './types/authenticated-user.js';
+import { CredentialsService } from './credentials.service.js';
+import type { AuthUser } from './auth.types.js';
+import { SignInDto } from './sign-in.dto.js';
+import { RegisterDto } from './register.dto.js';
 
-@ApiTags('Authentication')
 @Controller('auth')
+@ApiTags('Autenticación')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly credentials: CredentialsService,
+    private readonly tokens: TokenService,
+  ) {}
 
-  @Post('register')
-  @ApiCreatedResponse({
-    description: 'Customer account created and active',
-    type: RegisterResponseDto,
+  @Public()
+  @Post('sign-in')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Iniciar sesión y obtener un token de acceso' })
+  @ApiResponse({ status: 200, description: 'Inicio de sesión correcto.' })
+  @ApiUnauthorizedResponse({ description: 'Correo o contraseña incorrectos.' })
+  @ApiTooManyRequestsResponse({
+    description: 'Cinco fallos consecutivos bloquean el acceso por 30 segundos.',
   })
-  register(@Body() input: RegisterDto) {
-    return this.authService.registerCustomer(input);
+  async signIn(@Body() body: SignInDto) {
+    const user = await this.credentials.verify(body.email, body.password);
+    return this.tokens.issue(String(user.id), { method: 'password' });
   }
 
-  @Post('login')
-  @UseGuards(LocalAuthGuard)
-  @ApiOkResponse({
-    description: 'Bearer JWT and authenticated user',
-    type: LoginResponseDto,
-  })
-  login(@Req() request: Request & { user: AuthenticatedUser }, @Body() _body: LoginDto) {
-    return this.authService.login(request.user);
+  @Public()
+  @Post('sign-up')
+  @ApiOperation({ summary: 'Registrar una cuenta de cliente' })
+  @ApiCreatedResponse({ description: 'Cuenta creada y token emitido.' })
+  @ApiConflictResponse({ description: 'El correo ya está registrado.' })
+  async signUp(@Body() body: RegisterDto) {
+    const user = await this.credentials.register(body);
+    return this.tokens.issue(String(user.id), { method: 'password' });
   }
 
-  @Post('staff')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('Administrador')
+  @Can.Anyone()
+  @Get('me')
   @ApiBearerAuth()
-  @ApiCreatedResponse({
-    description: 'Administrator or cashier account created',
-    type: StaffResponseDto,
-  })
-  createStaff(@Body() input: CreateStaffDto) {
-    return this.authService.createStaff(input);
+  @ApiOperation({ summary: 'Consultar el usuario autenticado' })
+  @ApiUnauthorizedResponse({ description: 'Falta un token válido.' })
+  me(@CurrentUser() user: AuthUser | null) {
+    return user;
   }
 }
