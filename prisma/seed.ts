@@ -1,105 +1,185 @@
-import 'dotenv/config';
-import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '../src/generated/prisma/client.js';
-import * as bcrypt from 'bcryptjs';
-import { Roles } from '../src/auth/roles.js';
+import { PasswordHasher } from '@nestjs/authentication';
+import { PrismaClient } from '@prisma/client';
 
-const connectionString = process.env.DATABASE_URL;
-if (!connectionString) {
-  throw new Error('DATABASE_URL must be configured');
+const prisma = new PrismaClient();
+const passwordHasher = new PasswordHasher();
+
+// Lee una contraseña de prueba del entorno y rechaza valores vacíos o de ejemplo.
+function getSeedPassword(name: string): string {
+  const password = process.env[name];
+  if (!password || password.startsWith('REPLACE_')) {
+    throw new Error(`Define ${name} en .env antes de ejecutar el seed.`);
+  }
+  return password;
 }
 
-const prisma = new PrismaClient({
-  adapter: new PrismaPg({ connectionString }),
-});
+// Crea o actualiza una cuenta de prueba con la contraseña almacenada como hash.
+async function upsertAccount(
+  email: string,
+  name: string,
+  roleId: number,
+  password: string,
+) {
+  const passwordHash = await passwordHasher.hash(password);
+  return prisma.user.upsert({
+    where: { email },
+    update: { name, roleId, passwordHash, isActive: true },
+    create: { email, name, roleId, passwordHash },
+  });
+}
 
-async function main() {
-  for (const [name, description] of [
-    [Roles.ADMIN, 'Administra el sistema'],
-    [Roles.CASHIER, 'Opera ventas en el punto de venta'],
-    [Roles.CUSTOMER, 'Cliente del catálogo web'],
-  ] as const) {
-    await prisma.role.upsert({
-      where: { name },
-      update: {},
-      create: { name, description },
-    });
+// Resuelve el identificador de un rol o informa si el seed quedó inconsistente.
+function getRoleId(roleIds: Map<string, number>, name: string): number {
+  const roleId = roleIds.get(name);
+  if (roleId === undefined) {
+    throw new Error(`No se encontró el rol ${name}.`);
   }
+  return roleId;
+}
 
-  const adminEmail = process.env.ADMIN_EMAIL;
-  const adminPassword = process.env.ADMIN_PASSWORD;
-  if (adminEmail || adminPassword) {
-    if (!adminEmail || !adminPassword) {
-      throw new Error('ADMIN_EMAIL and ADMIN_PASSWORD must both be configured');
-    }
-    if (Buffer.byteLength(adminPassword) < 8 || Buffer.byteLength(adminPassword) > 72) {
-      throw new Error('ADMIN_PASSWORD must be between 8 and 72 bytes');
-    }
+// Carga los roles, cuentas, categorías y productos mínimos para verificar el modelo.
+async function seedData(): Promise<void> {
+  const roleDefinitions = [
+    { name: 'Administrador/Dueño', description: 'Administra el negocio y sus cuentas.' },
+    { name: 'Cajero', description: 'Opera ventas de mostrador y caja.' },
+    { name: 'Cliente web', description: 'Compra en la tienda en línea.' },
+  ];
 
-    await prisma.user.upsert({
-      where: { email: adminEmail.toLowerCase() },
-      update: {},
-      create: {
-        name: process.env.ADMIN_NAME ?? 'Administrador',
-        email: adminEmail.toLowerCase(),
-        password_hash: await bcrypt.hash(adminPassword, 12),
-        role: { connect: { name: Roles.ADMIN } },
+  const roles = await Promise.all(
+    roleDefinitions.map(({ name, description }) =>
+      prisma.role.upsert({
+        where: { name },
+        update: { description },
+        create: { name, description },
+      }),
+    ),
+  );
+  const roleIds = new Map(roles.map((role) => [role.name, role.id]));
+
+  const admin = await upsertAccount(
+    'admin@pos.local',
+    'Administrador de prueba',
+    getRoleId(roleIds, 'Administrador/Dueño'),
+    getSeedPassword('SEED_ADMIN_PASSWORD'),
+  );
+  await upsertAccount(
+    'cajero@pos.local',
+    'Cajero de prueba',
+    getRoleId(roleIds, 'Cajero'),
+    getSeedPassword('SEED_CASHIER_PASSWORD'),
+  );
+  const customerUser = await upsertAccount(
+    'cliente@pos.local',
+    'Cliente de prueba',
+    getRoleId(roleIds, 'Cliente web'),
+    getSeedPassword('SEED_CUSTOMER_PASSWORD'),
+  );
+
+  const customer = await prisma.customer.upsert({
+    where: { userId: customerUser.id },
+    update: { name: customerUser.name, email: customerUser.email },
+    create: {
+      userId: customerUser.id,
+      name: customerUser.name,
+      email: customerUser.email,
+    },
+  });
+
+  const defaultAddress = await prisma.address.findFirst({
+    where: { customerId: customer.id, isDefault: true },
+  });
+  if (!defaultAddress) {
+    await prisma.address.create({
+      data: {
+        customerId: customer.id,
+        street: 'Calle de prueba 123',
+        city: 'Ciudad de prueba',
+        department: 'Departamento de prueba',
+        reference: 'Dirección ficticia para pruebas locales.',
+        isDefault: true,
       },
     });
   }
 
-  const categories = await Promise.all([
-    prisma.category.upsert({
-      where: { name: 'Celulares' },
-      update: {},
-      create: { name: 'Celulares' },
-    }),
-    prisma.category.upsert({
-      where: { name: 'Auriculares' },
-      update: {},
-      create: { name: 'Auriculares' },
-    }),
-  ]);
+  const categories = await Promise.all(
+    [
+      { name: 'Bebidas', description: 'Bebidas para el catálogo de prueba.' },
+      { name: 'Alimentos', description: 'Alimentos para el catálogo de prueba.' },
+    ].map(({ name, description }) =>
+      prisma.category.upsert({
+        where: { name },
+        update: { description, isActive: true },
+        create: { name, description },
+      }),
+    ),
+  );
+
+  const categoryIds = new Map(categories.map((category) => [category.name, category.id]));
   const products = [
     {
-      sku: 'CEL-SMG-001',
-      name: 'Samsung S24',
-      categoryId: categories[0].id,
-      cost: 659.99,
-      price: 699.99,
-      stock: 10,
+      categoryName: 'Bebidas',
+      name: 'Agua embotellada',
+      sku: 'DEMO-AGUA-001',
+      cost: '5.00',
+      price: '10.00',
+      stock: 25,
     },
     {
-      sku: 'AUR-JBL-001',
-      name: 'JBL TWS',
-      categoryId: categories[1].id,
-      cost: 20.55,
-      price: 22.99,
-      stock: 15,
+      categoryName: 'Bebidas',
+      name: 'Jugo de naranja',
+      sku: 'DEMO-JUGO-001',
+      cost: '12.00',
+      price: '20.00',
+      stock: 12,
+    },
+    {
+      categoryName: 'Alimentos',
+      name: 'Galletas',
+      sku: 'DEMO-GALLETA-001',
+      cost: '7.00',
+      price: '14.00',
+      stock: 18,
     },
   ];
 
   for (const product of products) {
+    const categoryId = categoryIds.get(product.categoryName);
+    if (categoryId === undefined) {
+      throw new Error(`No se encontró la categoría ${product.categoryName}.`);
+    }
+
     await prisma.product.upsert({
       where: { sku: product.sku },
-      update: {},
-      create: {
-        sku: product.sku,
+      update: {
+        categoryId,
         name: product.name,
-        category_id: product.categoryId,
+        cost: product.cost,
+        price: product.price,
+        stock: product.stock,
+        isActive: true,
+      },
+      create: {
+        categoryId,
+        name: product.name,
+        sku: product.sku,
         cost: product.cost,
         price: product.price,
         stock: product.stock,
       },
     });
   }
+
+  console.log('Seed completado: 3 roles, 3 cuentas, 2 categorías y 3 productos.');
+  console.log(`Cuenta administradora: ${admin.email}`);
 }
 
-main()
-  .catch((error: unknown) => {
-    console.error(error);
-    process.exitCode = 1;
-  })
-  .finally(async () => {
+// Ejecuta la carga y siempre cierra la conexión de Prisma, propagando cualquier error.
+async function main(): Promise<void> {
+  try {
+    await seedData();
+  } finally {
     await prisma.$disconnect();
-  });
+  }
+}
+
+await main();

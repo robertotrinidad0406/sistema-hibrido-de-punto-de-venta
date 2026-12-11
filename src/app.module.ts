@@ -1,26 +1,38 @@
 import { Module } from '@nestjs/common';
-import { createObserveModule } from '@nestjs/observe';
-import { AuthModule } from './auth/auth.module.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { PrismaModule } from './prisma/prisma.module.js';
-import { ProductsModule } from './products/products.module.js';
 
-export const { ObserveModule, ObserveInstrument } = createObserveModule();
+import { AuthenticationModule } from '@nestjs/authentication';
+import { AuthorizationModule } from '@nestjs/authorization';
+import { AuthModule } from './auth/auth.module.js';
+import { CatalogModule } from './catalog/catalog.module.js';
+import { CashModule } from './cash/cash.module.js';
+import { SalesModule } from './sales/sales.module.js';
+import { CartModule } from './cart/cart.module.js';
+import { OrdersModule } from './orders/orders.module.js';
+import { CustomersModule } from './customers/customers.module.js';
 
 @Module({
   imports: [
-    // Distributed tracing, auto-correlated logs, request/job metrics, error
-    // telemetry, alarms, and more — out of the box. Sign up at https://observe.nestjs.com,
-    // then run `npx @nestjs/observe link` to write your key pair into .env.
-    ObserveModule.forRoot({
-      appKey: process.env.OBSERVE_APP_KEY ?? 'YOUR_APP_KEY',
-      appSecret: process.env.OBSERVE_APP_SECRET ?? 'YOUR_APP_SECRET',
-      serviceId: 'sistema-hibrido-de-punto-de-venta',
-    }),
     PrismaModule,
+    AuthenticationModule.forRoot({
+      accessToken: {
+        key: process.env.JWT_SECRET!,
+        ttl: '15m',
+        issuer: 'pos-api',
+        audience: 'pos-client',
+      },
+      refreshToken: false,
+    }),
+    AuthorizationModule.forRoot(),
     AuthModule,
-    ProductsModule,
+    CatalogModule,
+    CashModule,
+    SalesModule,
+    CartModule,
+    OrdersModule,
+    CustomersModule,
   ],
   controllers: [AppController],
   providers: [AppService],
