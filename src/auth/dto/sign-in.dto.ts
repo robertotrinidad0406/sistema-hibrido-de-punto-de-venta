@@ -1,5 +1,11 @@
 import { Transform } from 'class-transformer';
-import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  IsByteLength,
+  IsEmail,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 export class SignInDto {
   @Transform(({ value }) =>
@@ -11,6 +17,7 @@ export class SignInDto {
 
   @IsString()
   @MinLength(1)
+  @IsByteLength(1, 4096)
   @MaxLength(4096)
   password!: string;
 }

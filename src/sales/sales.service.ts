@@ -7,7 +7,7 @@ import { AuthenticationContext } from '@nestjs/authentication';
 import { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { CreateSaleDto } from './sale.dto.js';
+import type { CreateSaleDto } from './dto/sale.dto.js';
 
 @Injectable()
 export class SalesService {
@@ -21,7 +21,8 @@ export class SalesService {
     const requestedItems = new Map<number, number>();
 
     for (const item of input.items) {
-      const quantity = (requestedItems.get(item.productId) ?? 0) + item.quantity;
+      const quantity =
+        (requestedItems.get(item.productId) ?? 0) + item.quantity;
       if (quantity > 10000) {
         throw new ConflictException('La cantidad solicitada supera el límite');
       }
@@ -63,7 +64,9 @@ export class SalesService {
       if (products.length !== productIds.length) {
         throw new NotFoundException('Uno o más productos no están disponibles');
       }
-      const productsById = new Map(products.map((product) => [product.id, product]));
+      const productsById = new Map(
+        products.map((product) => [product.id, product]),
+      );
 
       const lines: {
         productId: number;

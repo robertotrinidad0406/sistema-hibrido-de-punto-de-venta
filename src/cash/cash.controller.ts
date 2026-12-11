@@ -12,7 +12,7 @@ import {
   CloseCashRegisterDto,
   CreateCashMovementDto,
   OpenCashRegisterDto,
-} from './cash.dto.js';
+} from './dto/cash.dto.js';
 import { CashService } from './cash.service.js';
 
 @Controller('cash/register')
@@ -20,7 +20,9 @@ import { CashService } from './cash.service.js';
 @ApiTags('Caja')
 @ApiBearerAuth()
 @ApiUnauthorizedResponse({ description: 'Falta un token válido.' })
-@ApiForbiddenResponse({ description: 'Se requiere perfil de administrador o cajero.' })
+@ApiForbiddenResponse({
+  description: 'Se requiere perfil de administrador o cajero.',
+})
 export class CashRegisterController {
   constructor(private readonly cash: CashService) {}
 

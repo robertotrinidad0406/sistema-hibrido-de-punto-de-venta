@@ -18,7 +18,7 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { RolePolicy } from '../auth/role.policy.js';
-import { CreateAddressDto, UpdateAddressDto } from './customer.dto.js';
+import { CreateAddressDto, UpdateAddressDto } from './dto/customer.dto.js';
 import { CustomerService } from './customer.service.js';
 
 @Controller('customers/me/addresses')
@@ -26,7 +26,9 @@ import { CustomerService } from './customer.service.js';
 @ApiTags('Direcciones de clientes')
 @ApiBearerAuth()
 @ApiUnauthorizedResponse({ description: 'Falta un token válido.' })
-@ApiForbiddenResponse({ description: 'La cuenta no tiene permisos de cliente.' })
+@ApiForbiddenResponse({
+  description: 'La cuenta no tiene permisos de cliente.',
+})
 export class CustomerController {
   constructor(private readonly customers: CustomerService) {}
 

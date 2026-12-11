@@ -1,4 +1,3 @@
-
 import {
   Body,
   Controller,
@@ -20,9 +19,9 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { RolePolicy } from '../auth/role.policy.js';
-import { CreateCategoryDto, UpdateCategoryDto } from './category.dto.js';
+import { CreateCategoryDto, UpdateCategoryDto } from './dto/category.dto.js';
 import { CatalogService } from './catalog.service.js';
-import { CreateProductDto, UpdateProductDto } from './product.dto.js';
+import { CreateProductDto, UpdateProductDto } from './dto/product.dto.js';
 
 @Controller('catalog')
 @Public()

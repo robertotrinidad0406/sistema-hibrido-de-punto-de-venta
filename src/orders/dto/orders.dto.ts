@@ -27,9 +27,7 @@ export class CheckoutDto {
   paymentMethod?: PaymentMethod;
 
   @IsOptional()
-  @Transform(({ value }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MaxLength(2000)
   notes?: string | null;

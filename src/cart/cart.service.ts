@@ -6,7 +6,7 @@ import {
 import { AuthenticationContext } from '@nestjs/authentication';
 import { Prisma, type Prisma as PrismaTypes } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { CartItemDto, UpdateCartItemDto } from './cart.dto.js';
+import type { CartItemDto, UpdateCartItemDto } from './dto/cart.dto.js';
 
 type CartTransaction = PrismaTypes.TransactionClient;
 
@@ -179,7 +179,9 @@ export class CartService {
     });
 
     if (!customer) {
-      throw new NotFoundException('No existe un perfil de cliente para esta cuenta');
+      throw new NotFoundException(
+        'No existe un perfil de cliente para esta cuenta',
+      );
     }
 
     return customer;

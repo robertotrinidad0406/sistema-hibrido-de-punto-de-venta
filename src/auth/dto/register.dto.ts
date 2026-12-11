@@ -1,26 +1,32 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   IsByteLength,
   IsEmail,
+  IsOptional,
   IsString,
   MaxLength,
   MinLength,
 } from 'class-validator';
 
 export class RegisterDto {
-  @ApiProperty({ maxLength: 100 })
   @IsString()
-  @MinLength(1)
-  @MaxLength(100)
+  @MinLength(2)
+  @MaxLength(150)
   name!: string;
 
-  @ApiProperty({ example: 'cliente@example.com' })
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
   @IsEmail()
   @MaxLength(100)
   email!: string;
 
-  @ApiProperty({ minLength: 8, maxLength: 72 })
   @IsString()
   @IsByteLength(8, 72)
   password!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  phone?: string;
 }
