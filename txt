@@ -1,0 +1,9 @@
+Sí. El carrito y el checkout ya funcionan, pero aún faltan partes importantes para completar el backend:
+
+Registro de clientes y direcciones: hoy el acceso de clientes depende de las cuentas de prueba y sus direcciones creadas por la semilla. Faltan rutas para registrarse y administrar direcciones.
+Gestión de pedidos: falta que el personal avance los pedidos por sus estados —pagado, en camino, entregado— y que se creen pedidos manuales del canal de redes sociales. El checkout actual crea pedidos pendientes de ecommerce.
+Swagger/OpenAPI: es un requisito del proyecto y todavía no está integrado.
+Preparación de la demo: faltan el despliegue en Render/Supabase y datos de prueba representativos, como ventas POS y pedidos en distintos estados.
+Preparación para producción: revisar configuración de secretos, limitación de intentos de inicio de sesión y pruebas e2e.
+El siguiente paso que recomiendo es registro de clientes y gestión de direcciones; después, el flujo de estados y los pedidos de redes sociales. La API y las rutas actuales están resumidas en el README.md.
+
