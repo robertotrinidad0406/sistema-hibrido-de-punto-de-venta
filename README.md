@@ -47,6 +47,39 @@ Open Prisma Studio with `pnpm prisma:studio`. To verify the catalog through the 
 
 The schema and the purpose of each table are documented in [docs/modelo-de-datos.md](./docs/modelo-de-datos.md). PostgreSQL `CHECK` constraints and the partial unique index enforcing one open register per user are included in migrations because Prisma schema syntax does not model them.
 
+## Desplegar en Render o Vercel
+
+La aplicación se puede desplegar como servidor persistente en Render o como una función Node.js en Vercel. Ambos usan el mismo bootstrap NestJS, Swagger y validación.
+
+### Antes del primer despliegue
+
+1. Crea una base PostgreSQL administrada accesible desde la plataforma. La URL local de `.env` con `localhost` no funcionará desde Vercel ni Render. Si ambas plataformas deben compartir los mismos usuarios y datos, usa la misma base y una URL externa segura; habilita TLS según el proveedor.
+2. Cambia cualquier contraseña de base de datos que hayas compartido y crea un usuario PostgreSQL dedicado a la aplicación, no uses el usuario administrador `postgres`.
+3. Genera un `JWT_SECRET` aleatorio con al menos 32 bytes, por ejemplo `node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"`.
+4. Antes de que la API reciba tráfico, aplica las migraciones una vez contra la BD de producción: configura temporalmente `DATABASE_URL` localmente con la URL de nube y ejecuta `pnpm exec prisma migrate deploy`. No ejecutes `migrate dev` en producción.
+5. Si ejecutas el seed de demostración, define también `SEED_ADMIN_PASSWORD`, `SEED_CASHIER_PASSWORD` y `SEED_CUSTOMER_PASSWORD`. El seed crea además datos de ejemplo del catálogo.
+
+No subas `.env` al repositorio. Define `DATABASE_URL`, `JWT_SECRET` y `CORS_ORIGINS` en los ajustes de variables de entorno de cada plataforma. `CORS_ORIGINS` es una lista separada por comas con los orígenes completos del frontend, sin rutas, por ejemplo `https://mi-tienda.vercel.app,http://localhost:5173`. Si Vercel y Render usan la misma base y necesitan validar los mismos JWT, configura el mismo `JWT_SECRET` en ambos.
+
+### Render
+
+El archivo [render.yaml](./render.yaml) define el servicio web, el comando de compilación/arranque y la comprobación de disponibilidad. Conecta el repositorio en Render usando **Blueprint** y completa las variables secretas solicitadas. El servicio escucha en `0.0.0.0` usando el `PORT` asignado por Render.
+
+- Build: `corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm build`
+- Start: `pnpm start:prod`
+- Health check: `GET /ready` (comprueba la conexión a PostgreSQL).
+- `GET /health` comprueba solo que el proceso HTTP está vivo.
+
+### Vercel
+
+El archivo [vercel.json](./vercel.json) reescribe las rutas hacia una función Node compartida. [api/index.js](./api/index.js) inicia la aplicación NestJS compilada en `dist`; la función conserva la instancia durante invocaciones calientes.
+
+Importa este repositorio como proyecto Vercel con el directorio raíz del proyecto. Configura `DATABASE_URL`, `JWT_SECRET` y `CORS_ORIGINS` en **Settings → Environment Variables** para cada entorno que despliegues. El build genera Prisma Client y compila NestJS; Swagger se publica en `/docs` y el documento JSON en `/docs-json`.
+
+Como Vercel escala funciones bajo demanda, utiliza una URL PostgreSQL con pooler compatible con Prisma y limita el tamaño del pool según las conexiones que permita tu proveedor. No uses `localhost` para la base.
+
+El límite de intentos fallidos del login vive en memoria de cada proceso. En varias instancias no es un límite global; para producción con tráfico distribuido, migra ese estado a almacenamiento compartido.
+
 ## Swagger y autenticación
 
 Con el servidor en ejecución, abre `http://localhost:3000/docs` para explorar y probar las rutas. El documento OpenAPI en JSON está en `http://localhost:3000/docs-json`. En Swagger, usa **Authorize** y pega el token de acceso para las rutas protegidas.

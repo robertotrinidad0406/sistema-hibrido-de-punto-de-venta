@@ -16,6 +16,20 @@ export class AppController {
     return this.appService.getHello();
   }
 
+  @Public()
+  @Get('health')
+  @ApiOperation({ summary: 'Comprobar que el proceso HTTP está activo' })
+  getHealth(): { status: 'ok' } {
+    return this.appService.getHealth();
+  }
+
+  @Public()
+  @Get('ready')
+  @ApiOperation({ summary: 'Comprobar que la API puede acceder a PostgreSQL' })
+  getReadiness(): Promise<{ status: 'ok' }> {
+    return this.appService.getReadiness();
+  }
+
   // Consulta productos para comprobar la conexión con PostgreSQL y Prisma.
   @Public()
   @Get('health/catalog')
