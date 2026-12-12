@@ -7,7 +7,7 @@
   "license": "UNLICENSED",
   "packageManager": "pnpm@12.15.0",
   "engines": {
-    "node": "22.x"
+    "node": "26.x"
   },
   "type": "module",
   "scripts": {
