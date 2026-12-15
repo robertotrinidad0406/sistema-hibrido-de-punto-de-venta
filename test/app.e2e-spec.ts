@@ -21,7 +21,7 @@ describe('AppController (e2e)', () => {
       .get('/')
       .expect(200)
       .expect('Content-Type', /text\/html/)
-      .expect(/<a href="\/docs">Abrir documentación Swagger<\/a>/);
+      .expect(/<a href="\/docs">Ingresar a la Tienda<\/a>/);
   });
 
   afterEach(async () => {
